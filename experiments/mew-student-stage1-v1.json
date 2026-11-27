@@ -1,7 +1,7 @@
 {
   "schema": "86-tcg-agent/mew-student-stage1/1",
   "execution_enabled": true,
-  "roadmap_issue": "https://github.com/zarnab222-dev/86-tcg-agent/issues/3",
+  "roadmap_issue": "https://github.com/haidmoham/86-tcg-agent/issues/3",
   "stage": "policy_only_distillation",
   "scope": "Historical six-deck plumbing and transfer pilot. Current Standard integration requires a separate dated engine, vocabulary, reader and exact-deck qualification receipt. No ranked-readiness claim.",
   "student": {

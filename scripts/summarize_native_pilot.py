@@ -97,7 +97,7 @@ def summarize(args):
     before, after = [read(args.stage1 / f"probe-{phase}.json") for phase in ("before", "after")]
     updates = [json.loads(line) for line in (args.actorcritic / "stage4-updates.jsonl").read_text().splitlines()]
     return {"schema": "native-staged-pilot-readout/1", "status": "audited_receipt_summary",
-            "roadmap": "https://github.com/zarnab222-dev/86-tcg-agent/issues/3", "sequence": [1, 3, 4], "skipped_stage": 2,
+            "roadmap": "https://github.com/haidmoham/86-tcg-agent/issues/3", "sequence": [1, 3, 4], "skipped_stage": 2,
             "identities": {"stage1_checkpoint_sha256": sha(args.stage1 / "student.pt"),
                            "pre_rl_checkpoint_sha256": sha(args.actorcritic / "stage3.pt"),
                            "post_rl_checkpoint_sha256": sha(args.actorcritic / "stage4.pt"),

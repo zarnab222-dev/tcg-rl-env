@@ -1,7 +1,7 @@
 {
   "schema": "86-tcg-agent/native-sustained/1",
   "execution_enabled": true,
-  "roadmap_issue": "https://github.com/zarnab222-dev/86-tcg-agent/issues/3",
+  "roadmap_issue": "https://github.com/haidmoham/86-tcg-agent/issues/3",
   "sequence": [
     1,
     3,
