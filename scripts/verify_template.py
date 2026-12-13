@@ -31,10 +31,22 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def expect_value_error(action, message):
+    try:
+        action()
+    except ValueError as error:
+        return error
+    raise ValueError(message)
+
+
+def run(arguments):
+    return subprocess.run([sys.executable, *arguments], cwd=ROOT,
+                          env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+                          capture_output=True, text=True, timeout=45)
+
+
 def command(arguments, expected=0):
-    environment = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-    result = subprocess.run([sys.executable, *arguments], cwd=ROOT, env=environment,
-                            capture_output=True, text=True, timeout=45)
+    result = run(arguments)
     require(result.returncode == expected,
             f"{' '.join(arguments)} exited {result.returncode}: {result.stderr[-1000:]}")
     return json.loads(result.stdout)
@@ -136,12 +148,7 @@ def decision_contract():
     selected = decision.pick("second").pick("first")
     require(selected.choices() == (SUBMIT,), "complete selection must mask extra picks")
     require(selected.response() == ("second", "first"), "ordered selection lost order")
-    try:
-        selected.pick("second")
-    except ValueError:
-        pass
-    else:
-        raise ValueError("duplicate selection was accepted")
+    expect_value_error(lambda: selected.pick("second"), "duplicate selection was accepted")
     provenance = EpisodeProvenance("complete", 0, "a" * 64, 0, "b" * 64)
     terminal = Episode(provenance, (LearnerStep(provenance, 0, decision, "first", -0.5, 0.0, 1.0),), EpisodeEnd.TERMINAL)
     truncated = Episode(replace(provenance, episode_id="truncated"), (), EpisodeEnd.TRUNCATION)
@@ -149,12 +156,7 @@ def decision_contract():
     require(targets.returns == (1.0,) and targets.censored_episode_ids == ("truncated",),
             "truncated episodes must remain censored and supply no return target")
     failed = Episode(replace(provenance, episode_id="failed"), (), EpisodeEnd.INFRASTRUCTURE)
-    try:
-        admit_rollout((terminal, failed))
-    except ValueError:
-        pass
-    else:
-        raise ValueError("infrastructure failure did not invalidate the rollout")
+    expect_value_error(lambda: admit_rollout((terminal, failed)), "infrastructure failure did not invalidate the rollout")
 
 
 def coverage_diagnostic_contract():
@@ -185,14 +187,9 @@ def coverage_diagnostic_contract():
     require(all(report["fullStandardQualified"] is False
                 and report["denominator"]["legalPrintingCount"] is None for report in (absent, unresolved)),
             "synthetic parser examples cannot qualify a Standard denominator")
-    try:
-        inventory(catalog, {**registry, "rawSha256": "c" * 64}, [], [])
-    except ValueError as error:
-        require("hash differs" in str(error), "registry probe failed for an unrelated reason")
-    else:
-        raise ValueError("mismatched registry pin was accepted")
-
-    environment = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    error = expect_value_error(lambda: inventory(catalog, {**registry, "rawSha256": "c" * 64}, [], []),
+                               "mismatched registry pin was accepted")
+    require("hash differs" in str(error), "registry probe failed for an unrelated reason")
     probe = command(["-c", "import json,sys; import tcg.standard_coverage,tcg.live_parity,tcg.standard_parity; "
                      "print(json.dumps({'external_runtime_loaded': any(name in sys.modules for name in "
                      "('torch','numpy','fastenc','tcg.parity_runner'))}))"])
@@ -200,8 +197,7 @@ def coverage_diagnostic_contract():
     for name in ("inventory_standard.py", "check_standard_parity.py"):
         for arguments, expected, output, marker in ((["--help"], 0, "stdout", "--output"),
                                                     ([], 2, "stderr", "required")):
-            result = subprocess.run([sys.executable, f"scripts/{name}", *arguments], cwd=ROOT,
-                                    env=environment, capture_output=True, text=True, timeout=45)
+            result = run([f"scripts/{name}", *arguments])
             require(result.returncode == expected and marker in getattr(result, output),
                     f"coverage diagnostic CLI contract failed: {name} {arguments}")
     with tempfile.TemporaryDirectory(prefix="tcg-coverage-parser-") as temporary:
@@ -209,11 +205,9 @@ def coverage_diagnostic_contract():
         pool.write_bytes(b"{}")
         output = ROOT / "runs" / f"{Path(temporary).name}.json"
         require(not output.exists(), "preserve an existing diagnostic probe output")
-        result = subprocess.run(
-            [sys.executable, "scripts/check_standard_parity.py", "--pool", str(pool),
-             "--pool-sha256", "0" * 64, "--full-report", str(Path(temporary) / "missing-report.json"),
-             "--full-report-sha256", "0" * 64, "--output", str(output)],
-            cwd=ROOT, env=environment, capture_output=True, text=True, timeout=45)
+        result = run(["scripts/check_standard_parity.py", "--pool", str(pool),
+                      "--pool-sha256", "0" * 64, "--full-report", str(Path(temporary) / "missing-report.json"),
+                      "--full-report-sha256", "0" * 64, "--output", str(output)])
         require(result.returncode != 0 and "input hash mismatch" in result.stderr and not output.exists(),
                 "coverage projection must reject a mismatched pool pin before writing output")
 
